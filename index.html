@@ -23,7 +23,18 @@ button,select,input,textarea{font:inherit;color:inherit}
 button,select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg2);padding:0 14px;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,#card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header,footer{display:flex;gap:8px;align-items:center;padding:8px max(2vw,10px);flex-wrap:wrap}
-header select{font-weight:800;font-size:18px;flex:1 1 120px;max-width:320px}
+[hidden]{display:none!important}
+.clsw{position:relative;flex:1 1 120px;max-width:320px}
+#clsBtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:18px;text-align:left}
+#clsName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clsBtn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#clsMenu{position:absolute;top:calc(100% + 4px);left:0;min-width:100%;max-height:70vh;overflow:auto;background:var(--bg2);border:1.5px solid var(--line);border-radius:10px;z-index:5;padding:4px;box-shadow:0 8px 24px #0009}
+#clsMenu button{display:block;width:100%;text-align:left;border:0;background:none;font-weight:600;white-space:nowrap}
+#clsMenu button[aria-current=true]{color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-width:56px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:800}
+#bubSec{display:grid;gap:10px}
 header .sp{flex:1 1 0}
 #card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 3vw;border:0;background:none;border-radius:0;width:100%;cursor:pointer}
 #name{font-weight:800;line-height:1.05;font-size:min(13vw,30vh);overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 0 1px #fff8,3px 3px 0 #0003}
@@ -46,7 +57,8 @@ button:disabled{opacity:.4;cursor:default}
  .ib .t{display:none}
  .ib{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:9px}
  header,footer{gap:6px;padding:6px}
- header select{font-size:16px;min-height:40px;padding:0 8px;flex:1 1 0;max-width:none}
+ .clsw{flex:1 1 0;max-width:none}
+ #clsBtn{font-size:16px;min-height:40px;padding:0 8px}
  header .sp{display:none}
  #card{padding:0 6px}
  #name{font-size:min(15vw,20vh)}
@@ -82,10 +94,12 @@ textarea{min-height:170px;resize:vertical;line-height:1.4}
 </head>
 <body>
 <header>
-  <select id="cls" aria-label="Τμήμα"></select>
+  <div class="clsw"><button id="clsBtn" aria-haspopup="true" aria-label="Τμήμα"><span id="clsName"></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div id="clsMenu" hidden></div></div>
   <span class="sp"></span>
   <button id="bList" class="ib" title="Ονόματα" aria-label="Ονόματα"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t">Ονόματα</span></button>
   <button id="bSet" class="ib" title="Ρυθμίσεις" aria-label="Ρυθμίσεις"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span class="t">Ρυθμίσεις</span></button>
+  <button id="bBub" class="ib" hidden title="Μετατροπή σε φούσκα πάνω από τις άλλες εφαρμογές" aria-label="Φούσκα"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg><span class="t">Φούσκα</span></button>
+  <button id="bApp" class="ib" hidden title="Άνοιγμα σε πλήρη οθόνη (ρυθμίσεις, επεξεργασία ονομάτων)" aria-label="Πλήρης οθόνη"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="t">Πλήρης οθόνη</span></button>
 </header>
 
 <button id="card" aria-label="Κλήρωση">
@@ -126,13 +140,21 @@ textarea{min-height:170px;resize:vertical;line-height:1.4}
     <h3>Φωνή</h3>
     <label class="row"><input type="checkbox" id="oSp">Να ακούγεται το όνομα</label>
     <label>Φράση πριν το όνομα (προαιρετικά)<input type="text" id="oPre" maxlength="40" placeholder="π.χ. Σειρά έχει"></label>
-    <label>Φωνή συσκευής<select id="oVoice"></select></label>
+    <label id="vLab">Φωνή συσκευής<select id="oVoice"></select></label>
     <label>Ταχύτητα ομιλίας<input type="range" id="oRate" min="0.6" max="1.4" step="0.1"></label>
     <div class="btns"><button id="oTest">Δοκιμή φωνής</button></div>
     <p class="hint" id="vMsg"></p>
 
+    <div id="bubSec" hidden>
+      <h3>Φούσκα</h3>
+      <p class="hint">Μετά από πόσα δευτερόλεπτα χωρίς άγγιγμα το παράθυρο γίνεται ξανά κυκλάκι</p>
+      <div class="chips" id="oAuto"></div>
+      <p class="hint">Μέγεθος παραθύρου</p>
+      <div class="chips" id="oSize"></div>
+    </div>
+
     <h3>Αντίγραφο ασφαλείας</h3>
-    <p class="hint">Τα τμήματα αποθηκεύονται μόνο σε αυτή τη συσκευή και σε αυτόν τον browser. Κράτησε ένα αντίγραφο του παρακάτω κειμένου (π.χ. σε μια σημείωση) και επικόλλησέ το εδώ για επαναφορά.</p>
+    <p class="hint">Τα τμήματα αποθηκεύονται μόνο σε αυτή τη συσκευή (η εφαρμογή Android και ο browser έχουν ξεχωριστά δεδομένα). Κράτησε ένα αντίγραφο του παρακάτω κειμένου (π.χ. σε μια σημείωση) και επικόλλησέ το εδώ για επαναφορά.</p>
     <textarea id="bk" spellcheck="false" style="min-height:90px;font-size:13px"></textarea>
     <div class="btns"><button id="bkCopy">Αντιγραφή</button><button id="bkLoad">Επαναφορά από το κείμενο</button></div>
     <p class="hint" id="bkMsg" aria-live="polite"></p>
@@ -156,18 +178,26 @@ const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const cur=()=>S.c[S.cur];
 let busy=false,last=null,lastName='',delArm=false;
 
+/* ---------- εφαρμογή Android (αν υπάρχει) ---------- */
+const A=window.Android||null;
+let PANEL=false;try{PANEL=!!(A&&A.panel())}catch(e){}
+
 /* ---------- φωνή ---------- */
-const synth=window.speechSynthesis||null;
+const synth=A?null:(window.speechSynthesis||null);
 let voices=[];
 const loadVoices=()=>{if(!synth)return;voices=synth.getVoices().filter(v=>/^el/i.test(v.lang));fillVoices()};
 if(synth){loadVoices();try{synth.addEventListener('voiceschanged',loadVoices)}catch(e){}}
 function fillVoices(){
+  if(A){$('vLab').hidden=true;let g=true;try{g=A.greek()}catch(e){}
+    $('vMsg').textContent=g?'':'Δεν βρέθηκε ελληνική φωνή: Ρυθμίσεις tablet → Γενική διαχείριση → Κείμενο σε ομιλία, και εγκατάστησε τα Ελληνικά.';return}
   $('oVoice').innerHTML='<option value="">Αυτόματη (ελληνικά)</option>'+voices.map(v=>`<option value="${esc(v.name)}"${v.name===S.o.voice?' selected':''}>${esc(v.name)}</option>`).join('');
   $('vMsg').textContent=!synth?'Αυτός ο browser δεν υποστηρίζει εκφώνηση. Δοκίμασε Chrome ή Samsung Internet.':
    (synth&&!voices.length?'Αν δεν ακούγεται ελληνική φωνή: Ρυθμίσεις tablet → Γενική διαχείριση → Κείμενο σε ομιλία, και εγκατάστησε τα Ελληνικά.':'');
 }
 function speak(text){
-  if(!text||!synth)return;
+  if(!text)return;
+  if(A){try{A.speak(text,+S.o.rate||1)}catch(e){}return}
+  if(!synth)return;
   try{
     const u=new SpeechSynthesisUtterance(text);u.lang='el-GR';u.rate=+S.o.rate||1;
     const v=voices.find(v=>v.name===S.o.voice)||voices[0];if(v)u.voice=v;
@@ -179,7 +209,8 @@ const say=n=>{if(S.o.sp)speak((S.o.pre?S.o.pre.trim()+' ':'')+n)};
 /* ---------- οθόνη ---------- */
 function show(name,note,cls){const el=$('name');el.textContent=name;el.className=(name.length>14?'long ':'')+(cls||'');$('note').textContent=note||''}
 function render(){
-  $('cls').innerHTML=S.c.map((c,i)=>`<option value="${i}"${i===S.cur?' selected':''}>${esc(c.n)}</option>`).join('');
+  $('clsName').textContent=cur().n;
+  $('clsMenu').innerHTML=S.c.map((c,i)=>`<button data-c="${i}" aria-current="${i===S.cur}">${esc(c.n)}</button>`).join('');
   const c=cur(),act=c.s.filter(n=>!c.a.includes(n)),rem=act.filter(n=>!c.d.includes(n)).length;
   $('left').textContent=S.o.nr?`Απομένουν ${rem} από ${act.length}`:`${act.length} ονόματα`;
   $('undo').disabled=!last;$('again').disabled=!lastName;
@@ -189,7 +220,7 @@ function render(){
     :'<p class="hint">Δεν υπάρχουν ονόματα. Πρόσθεσέ τα από τις Ρυθμίσεις.</p>';
 }
 function draw(){
-  if(busy||document.querySelector('dialog[open]'))return;
+  if(busy||document.querySelector('dialog[open]')||!$('clsMenu').hidden)return;
   const c=cur(),act=c.s.filter(n=>!c.a.includes(n));
   if(!act.length){show('—','Δεν υπάρχουν διαθέσιμα ονόματα σε αυτό το τμήμα');return}
   let pool=S.o.nr?act.filter(n=>!c.d.includes(n)):act,note='';
@@ -202,11 +233,14 @@ function draw(){
   busy=true;let k=0;const t=setInterval(()=>{show(act[Math.floor(Math.random()*act.length)],'','roll');if(++k>=14){clearInterval(t);done()}},75);
 }
 $('go').onclick=draw;$('card').onclick=draw;
-document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!document.querySelector('dialog[open]')&&!/SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();draw()}});
+document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!document.querySelector('dialog[open]')&&!/SELECT|BUTTON|INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();draw()}});
 $('undo').onclick=()=>{if(!last||busy)return;const c=S.c.find(c=>c.id===last.id);if(c){const i=c.d.lastIndexOf(last.n);if(i>=0)c.d.splice(i,1)}
   show('Έτοιμοι;',`Το όνομα «${last.n}» μπήκε ξανά στην κληρωτίδα`);last=null;lastName='';save();render()};
 $('again').onclick=()=>{if(lastName)speak((S.o.pre?S.o.pre.trim()+' ':'')+lastName)};
-$('cls').onchange=e=>{S.cur=+e.target.value;last=null;lastName='';save();render();show('Έτοιμοι;',cur().n)};
+$('clsBtn').onclick=()=>{$('clsMenu').hidden=!$('clsMenu').hidden};
+$('clsMenu').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('clsMenu').hidden=true;
+  S.cur=+b.dataset.c;last=null;lastName='';save();render();show('Έτοιμοι;',cur().n)};
+document.addEventListener('click',e=>{if(!e.target.closest('.clsw'))$('clsMenu').hidden=true});
 
 /* ---------- λίστα ονομάτων ---------- */
 $('bList').onclick=()=>{render();$('dList').showModal()};
@@ -217,7 +251,18 @@ document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog
 /* ---------- ρυθμίσεις ---------- */
 function fillSet(){const c=cur();$('eName').value=c.n;$('eNames').value=c.s.join('\n');$('oNr').checked=S.o.nr;$('oAnim').checked=S.o.anim;$('oSp').checked=S.o.sp;$('oPre').value=S.o.pre;$('oRate').value=S.o.rate;
   fillVoices();$('bk').value=JSON.stringify({c:S.c.map(c=>({n:c.n,s:c.s})),o:S.o});$('eMsg').textContent='';$('bkMsg').textContent='';delArm=false;$('eDel').textContent='Διαγραφή τμήματος'}
-$('bSet').onclick=()=>{fillSet();$('dSet').showModal()};
+$('bSet').onclick=()=>{fillSet();fillBub();$('dSet').showModal()};
+/* ---------- φούσκα (μόνο στην εφαρμογή Android) ---------- */
+const AUTO=[0,5,10,15,20,30,60],SIZES=['Μικρό','Μεσαίο','Μεγάλο'];
+function fillBub(){if(!A)return;let a=10,z=1;try{a=A.getAuto();z=A.getSize()}catch(e){}
+  $('oAuto').innerHTML=AUTO.map(v=>`<button data-v="${v}" aria-pressed="${v===a}">${v?v+' δευτ.':'Ποτέ'}</button>`).join('');
+  $('oSize').innerHTML=SIZES.map((t,i)=>`<button data-v="${i}" aria-pressed="${i===z}">${t}</button>`).join('')}
+$('oAuto').onclick=e=>{const b=e.target.closest('[data-v]');if(b&&A){try{A.setAuto(+b.dataset.v)}catch(x){}fillBub()}};
+$('oSize').onclick=e=>{const b=e.target.closest('[data-v]');if(b&&A){try{A.setSize(+b.dataset.v)}catch(x){}fillBub()}};
+$('bBub').onclick=()=>{try{A.startBubble()}catch(e){}};
+$('bApp').onclick=()=>{try{A.openApp()}catch(e){}};
+if(A){$('bubSec').hidden=false;if(PANEL){$('bSet').hidden=true;$('bApp').hidden=false}else $('bBub').hidden=false}
+window.__reload=()=>{try{const j=JSON.parse(localStorage.getItem(K));if(valid(j)){S=norm(j);render()}}catch(e){}};
 $('eSave').onclick=()=>{const c=cur(),names=[...new Set($('eNames').value.split('\n').map(s=>s.trim()).filter(Boolean))];
   c.n=$('eName').value.trim()||'Τμήμα';c.s=names;c.d=c.d.filter(n=>names.includes(n));c.a=c.a.filter(n=>names.includes(n));S.sample=false;save();render();
   $('eNames').value=names.join('\n');$('eMsg').textContent=`Αποθηκεύτηκε: ${c.n}, ${names.length} ονόματα.`;$('bk').value=JSON.stringify({c:S.c.map(c=>({n:c.n,s:c.s})),o:S.o})};
@@ -232,11 +277,12 @@ $('oRate').oninput=e=>{S.o.rate=+e.target.value;save()};
 $('oVoice').onchange=e=>{S.o.voice=e.target.value;save()};
 $('oTest').onclick=()=>speak((S.o.pre?S.o.pre.trim()+' ':'')+(cur().s[0]||'Μαρία'));
 $('bkCopy').onclick=()=>{const done=ok=>$('bkMsg').textContent=ok?'Αντιγράφηκε.':'Επίλεξε το κείμενο και αντίγραψέ το με το χέρι.';
+  if(A){try{A.copy($('bk').value);done(true)}catch(e){done(false)}return}
   try{navigator.clipboard.writeText($('bk').value).then(()=>done(true),()=>{$('bk').select();done(false)})}catch(e){$('bk').select();done(false)}};
 $('bkLoad').onclick=()=>{try{const j=JSON.parse($('bk').value);if(!valid(j))throw 0;S=norm({c:j.c.map(c=>({n:c.n,s:c.s})),o:j.o,cur:0});last=null;lastName='';save();render();fillSet();$('bkMsg').textContent=`Έγινε επαναφορά ${S.c.length} τμημάτων.`}
   catch(e){$('bkMsg').textContent='Το κείμενο δεν είναι έγκυρο αντίγραφο.'}};
 
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!A&&'serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 if(S.sample)$('note').textContent='Δείγμα ονομάτων. Βάλε τα δικά σου τμήματα από τις Ρυθμίσεις.';
 }

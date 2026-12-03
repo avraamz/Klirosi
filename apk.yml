@@ -1,0 +1,849 @@
+# Χτίζει την εφαρμογή Android «Κλήρωση» (Klirosi.apk) από το index.html του αποθετηρίου.
+# Τρέχει μόνο του κάθε φορά που αλλάζει κάτι, ή χειροκίνητα από την καρτέλα Actions.
+name: Εφαρμογή Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Δημιουργία έργου Android
+        shell: bash
+        run: |
+          set -e
+          rm -rf android
+          mkdir -p android/app/src/main/java/gr/klirosi/app android/app/src/main/res/values android/app/src/main/res/drawable android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/assets/web
+          cd android
+          cat > settings.gradle <<'KLIROSI_EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Klirosi"
+          include ':app'
+          KLIROSI_EOF
+          cat > build.gradle <<'KLIROSI_EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          KLIROSI_EOF
+          cat > gradle.properties <<'KLIROSI_EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          KLIROSI_EOF
+          cat > app/build.gradle <<'KLIROSI_EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          def runNo = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+          android {
+              namespace 'gr.klirosi.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'gr.klirosi.app'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode runNo
+                  versionName "1." + runNo
+              }
+
+              signingConfigs {
+                  fixed {
+                      storeFile file('klirosi.jks')
+                      storePassword 'klirosi123'
+                      keyAlias 'klirosi'
+                      keyPassword 'klirosi123'
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      signingConfig signingConfigs.fixed
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              lint {
+                  checkReleaseBuilds false
+                  abortOnError false
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.11.0'
+          }
+          KLIROSI_EOF
+          cat > app/src/main/AndroidManifest.xml <<'KLIROSI_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="Κλήρωση"
+                  android:theme="@style/App">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:resizeableActivity="true"
+                      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".BubbleService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Floating bubble for picking students in class" />
+                  </service>
+              </application>
+          </manifest>
+          KLIROSI_EOF
+          cat > app/src/main/res/values/styles.xml <<'KLIROSI_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">@color/board</item>
+                  <item name="android:statusBarColor">@color/boardDark</item>
+                  <item name="android:navigationBarColor">@color/boardDark</item>
+              </style>
+              <color name="board">#FF17402F</color>
+              <color name="boardDark">#FF103324</color>
+          </resources>
+          KLIROSI_EOF
+          cat > app/src/main/res/drawable/ic_stat.xml <<'KLIROSI_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+          </vector>
+          KLIROSI_EOF
+          cat > app/src/main/java/gr/klirosi/app/Speaker.java <<'KLIROSI_EOF'
+          package gr.klirosi.app;
+
+          import android.content.Context;
+          import android.speech.tts.TextToSpeech;
+
+          import java.util.Locale;
+
+          /** Εκφώνηση με τη φωνή της συσκευής (λειτουργεί χωρίς internet). */
+          final class Speaker implements TextToSpeech.OnInitListener {
+              private static Speaker inst;
+              private static final Locale GREEK = new Locale("el", "GR");
+
+              private final TextToSpeech tts;
+              private boolean ready;
+              private String pending;
+              private float pendingRate = 1f;
+
+              static synchronized Speaker get(Context c) {
+                  if (inst == null) inst = new Speaker(c.getApplicationContext());
+                  return inst;
+              }
+
+              private Speaker(Context c) {
+                  tts = new TextToSpeech(c, this);
+              }
+
+              @Override
+              public synchronized void onInit(int status) {
+                  if (status != TextToSpeech.SUCCESS) return;
+                  tts.setLanguage(GREEK);
+                  ready = true;
+                  if (pending != null) {
+                      say(pending, pendingRate);
+                      pending = null;
+                  }
+              }
+
+              synchronized boolean hasGreek() {
+                  if (!ready) return true;
+                  return tts.isLanguageAvailable(GREEK) >= TextToSpeech.LANG_AVAILABLE;
+              }
+
+              synchronized void say(String text, float rate) {
+                  if (text == null || text.isEmpty()) return;
+                  if (!ready) {
+                      pending = text;
+                      pendingRate = rate;
+                      return;
+                  }
+                  tts.setLanguage(GREEK);
+                  tts.setSpeechRate(rate);
+                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "klirosi");
+              }
+          }
+          KLIROSI_EOF
+          cat > app/src/main/java/gr/klirosi/app/Web.java <<'KLIROSI_EOF'
+          package gr.klirosi.app;
+
+          import android.annotation.SuppressLint;
+          import android.content.Context;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          import androidx.webkit.WebViewAssetLoader;
+
+          /** Φτιάχνει ένα WebView που ανοίγει την index.html από τα αρχεία της εφαρμογής. */
+          final class Web {
+              static final String URL = "https://appassets.androidplatform.net/assets/web/index.html";
+
+              private Web() {}
+
+              @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+              static WebView make(Context c, Bridge bridge) {
+                  WebView w = new WebView(c);
+                  WebSettings s = w.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setSupportZoom(false);
+
+                  final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                          .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(c))
+                          .build();
+
+                  w.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          return loader.shouldInterceptRequest(request.getUrl());
+                      }
+                  });
+                  w.addJavascriptInterface(bridge, "Android");
+                  w.setBackgroundColor(0xFF17402F);
+                  return w;
+              }
+          }
+          KLIROSI_EOF
+          cat > app/src/main/java/gr/klirosi/app/Bridge.java <<'KLIROSI_EOF'
+          package gr.klirosi.app;
+
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.webkit.JavascriptInterface;
+
+          /** Ό,τι μπορεί να ζητήσει η σελίδα από την εφαρμογή (window.Android). */
+          public final class Bridge {
+              private final Context ctx;
+              private final BubbleService svc; // null όταν είμαστε σε πλήρη οθόνη
+              private final Handler main = new Handler(Looper.getMainLooper());
+
+              Bridge(Context ctx, BubbleService svc) {
+                  this.ctx = ctx;
+                  this.svc = svc;
+              }
+
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("klirosi", Context.MODE_PRIVATE);
+              }
+
+              @JavascriptInterface
+              public void speak(String text, double rate) {
+                  Speaker.get(ctx).say(text, (float) rate);
+              }
+
+              @JavascriptInterface
+              public boolean greek() {
+                  return Speaker.get(ctx).hasGreek();
+              }
+
+              @JavascriptInterface
+              public boolean panel() {
+                  return svc != null;
+              }
+
+              @JavascriptInterface
+              public int getAuto() {
+                  return prefs(ctx).getInt("auto", 10);
+              }
+
+              @JavascriptInterface
+              public void setAuto(int seconds) {
+                  prefs(ctx).edit().putInt("auto", Math.max(0, seconds)).apply();
+                  if (svc != null) main.post(svc::poke);
+              }
+
+              @JavascriptInterface
+              public int getSize() {
+                  return prefs(ctx).getInt("size", 1);
+              }
+
+              @JavascriptInterface
+              public void setSize(int size) {
+                  prefs(ctx).edit().putInt("size", size).apply();
+                  if (svc != null) main.post(svc::applySize);
+              }
+
+              @JavascriptInterface
+              public void startBubble() {
+                  if (ctx instanceof MainActivity) {
+                      final MainActivity a = (MainActivity) ctx;
+                      main.post(a::startBubble);
+                  }
+              }
+
+              @JavascriptInterface
+              public void openApp() {
+                  main.post(() -> {
+                      Intent i = new Intent(ctx, MainActivity.class);
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                      ctx.startActivity(i);
+                      if (svc != null) svc.collapse();
+                  });
+              }
+
+              @JavascriptInterface
+              public void collapse() {
+                  if (svc != null) main.post(svc::collapse);
+              }
+
+              @JavascriptInterface
+              public void copy(final String text) {
+                  main.post(() -> {
+                      ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                      if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("klirosi", text));
+                  });
+              }
+          }
+          KLIROSI_EOF
+          cat > app/src/main/java/gr/klirosi/app/MainActivity.java <<'KLIROSI_EOF'
+          package gr.klirosi.app;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.webkit.WebView;
+          import android.widget.Toast;
+
+          /** Η εφαρμογή σε πλήρη οθόνη: κλήρωση, ρυθμίσεις, επεξεργασία ονομάτων. */
+          public class MainActivity extends Activity {
+              private WebView wv;
+              private boolean wantBubble;
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  wv = Web.make(this, new Bridge(this, null));
+                  setContentView(wv);
+                  wv.loadUrl(Web.URL);
+                  Speaker.get(this); // ξεκινά νωρίς η φωνή
+
+                  if (Build.VERSION.SDK_INT >= 33
+                          && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+                  }
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  wv.evaluateJavascript("window.__reload&&window.__reload()", null);
+                  if (wantBubble) {
+                      wantBubble = false;
+                      if (Settings.canDrawOverlays(this)) startBubble();
+                  }
+              }
+
+              void startBubble() {
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(this, "Επίτρεψε στην «Κλήρωση» την εμφάνιση πάνω από άλλες εφαρμογές και γύρισε πίσω", Toast.LENGTH_LONG).show();
+                      wantBubble = true;
+                      try {
+                          startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                  Uri.parse("package:" + getPackageName())));
+                      } catch (Exception e) {
+                          startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                      }
+                      return;
+                  }
+                  startForegroundService(new Intent(this, BubbleService.class));
+                  moveTaskToBack(true);
+              }
+
+              @SuppressWarnings("deprecation")
+              @Override
+              public void onBackPressed() {
+                  wv.evaluateJavascript(
+                          "(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return 1}return 0})()",
+                          v -> {
+                              if (!"1".equals(v)) super.onBackPressed();
+                          });
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (wv != null) wv.destroy();
+                  super.onDestroy();
+              }
+          }
+          KLIROSI_EOF
+          cat > app/src/main/java/gr/klirosi/app/BubbleService.java <<'KLIROSI_EOF'
+          package gr.klirosi.app;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.ServiceInfo;
+          import android.content.res.Configuration;
+          import android.graphics.PixelFormat;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.graphics.drawable.Icon;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.util.TypedValue;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.webkit.WebView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          /**
+           * Η φούσκα πάνω από τις άλλες εφαρμογές.
+           * Άγγιγμα: ανοίγει το μικρό παράθυρο κλήρωσης. Μετά από Χ δευτερόλεπτα χωρίς άγγιγμα
+           * ξαναγίνεται φούσκα. Σύρσιμο: μετακίνηση (κολλάει στην πιο κοντινή άκρη).
+           */
+          public class BubbleService extends Service {
+              private static final String CH = "bubble";
+              private static final int[][] SIZES = {{240, 330}, {300, 410}, {380, 520}};
+
+              private WindowManager wm;
+              private TextView bubble;
+              private LinearLayout panel;
+              private WebView wv;
+              private WindowManager.LayoutParams bp, pp;
+              private boolean expanded;
+              private SharedPreferences prefs;
+
+              private final Handler h = new Handler(Looper.getMainLooper());
+              private final Runnable auto = this::collapse;
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              private int dp(float v) {
+                  return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+              }
+
+              private int sw() {
+                  return getResources().getDisplayMetrics().widthPixels;
+              }
+
+              private int sh() {
+                  return getResources().getDisplayMetrics().heightPixels;
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (intent != null && "STOP".equals(intent.getAction())) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  startFg();
+                  if (bubble == null) {
+                      prefs = Bridge.prefs(this);
+                      build();
+                  } else if (expanded) {
+                      collapse();
+                  }
+                  return START_NOT_STICKY;
+              }
+
+              private void startFg() {
+                  NotificationManager nm = getSystemService(NotificationManager.class);
+                  NotificationChannel ch = new NotificationChannel(CH, "Φούσκα κλήρωσης", NotificationManager.IMPORTANCE_MIN);
+                  nm.createNotificationChannel(ch);
+
+                  PendingIntent stop = PendingIntent.getService(this, 0,
+                          new Intent(this, BubbleService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE);
+                  PendingIntent open = PendingIntent.getActivity(this, 1,
+                          new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+
+                  Notification n = new Notification.Builder(this, CH)
+                          .setSmallIcon(R.drawable.ic_stat)
+                          .setContentTitle("Κλήρωση")
+                          .setContentText("Η φούσκα είναι ενεργή")
+                          .setContentIntent(open)
+                          .setOngoing(true)
+                          .addAction(new Notification.Action.Builder(
+                                  Icon.createWithResource(this, R.drawable.ic_stat), "Κλείσιμο φούσκας", stop).build())
+                          .build();
+
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                  } else {
+                      startForeground(1, n);
+                  }
+              }
+
+              private void build() {
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  final int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+
+                  // ---- φούσκα ----
+                  bubble = new TextView(this);
+                  bubble.setText("Κ");
+                  bubble.setTextColor(0xFF17402F);
+                  bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+                  bubble.setTypeface(Typeface.DEFAULT_BOLD);
+                  bubble.setGravity(Gravity.CENTER);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setShape(GradientDrawable.OVAL);
+                  bg.setColor(0xFFFFD84A);
+                  bg.setStroke(dp(2), 0xFF17402F);
+                  bubble.setBackground(bg);
+                  bubble.setAlpha(0.9f);
+
+                  int bs = dp(50);
+                  bp = new WindowManager.LayoutParams(bs, bs, type,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+                  bp.gravity = Gravity.TOP | Gravity.START;
+                  bp.x = prefs.getInt("bx", sw() - bs);
+                  bp.y = prefs.getInt("by", sh() / 3);
+                  clamp(bp);
+                  bubble.setOnTouchListener(new Drag(bubble, bp, true));
+
+                  // ---- παράθυρο ----
+                  panel = new LinearLayout(this) {
+                      @Override
+                      public boolean dispatchTouchEvent(MotionEvent e) {
+                          poke();
+                          return super.dispatchTouchEvent(e);
+                      }
+                  };
+                  panel.setOrientation(LinearLayout.VERTICAL);
+                  GradientDrawable pbg = new GradientDrawable();
+                  pbg.setColor(0xFF17402F);
+                  pbg.setCornerRadius(dp(14));
+                  pbg.setStroke(dp(2), 0xFF3C6A55);
+                  panel.setBackground(pbg);
+                  panel.setClipToOutline(true);
+
+                  LinearLayout bar = new LinearLayout(this);
+                  bar.setOrientation(LinearLayout.HORIZONTAL);
+                  bar.setGravity(Gravity.CENTER_VERTICAL);
+                  bar.setBackgroundColor(0xFF103324);
+
+                  TextView grip = new TextView(this);
+                  grip.setText("⠿  Κλήρωση");
+                  grip.setTextColor(0xFFB9CDBF);
+                  grip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                  grip.setGravity(Gravity.CENTER_VERTICAL);
+                  grip.setPadding(dp(12), 0, 0, 0);
+                  bar.addView(grip, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                  bar.addView(barButton("—", v -> collapse()),
+                          new LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.MATCH_PARENT));
+                  bar.addView(barButton("✕", v -> stopSelf()),
+                          new LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.MATCH_PARENT));
+                  panel.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
+
+                  wv = Web.make(this, new Bridge(this, this));
+                  panel.addView(wv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                  wv.loadUrl(Web.URL);
+
+                  pp = new WindowManager.LayoutParams(dp(300), dp(410), type,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                  | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                          PixelFormat.TRANSLUCENT);
+                  pp.gravity = Gravity.TOP | Gravity.START;
+                  grip.setOnTouchListener(new Drag(panel, pp, false));
+                  applySize();
+
+                  wm.addView(bubble, bp);
+              }
+
+              private TextView barButton(String text, View.OnClickListener l) {
+                  TextView b = new TextView(this);
+                  b.setText(text);
+                  b.setTextColor(0xFFF4F1E6);
+                  b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                  b.setGravity(Gravity.CENTER);
+                  b.setOnClickListener(l);
+                  return b;
+              }
+
+              private void clamp(WindowManager.LayoutParams p) {
+                  p.x = Math.max(0, Math.min(p.x, sw() - p.width));
+                  p.y = Math.max(0, Math.min(p.y, sh() - p.height));
+              }
+
+              void applySize() {
+                  if (pp == null) return;
+                  int z = Math.max(0, Math.min(2, prefs.getInt("size", 1)));
+                  pp.width = Math.min(dp(SIZES[z][0]), sw() - dp(16));
+                  pp.height = Math.min(dp(SIZES[z][1]), sh() - dp(16));
+                  clamp(pp);
+                  if (expanded) {
+                      try {
+                          wm.updateViewLayout(panel, pp);
+                      } catch (Exception ignored) {
+                      }
+                  }
+              }
+
+              void expand() {
+                  if (expanded || bubble == null) return;
+                  applySize();
+                  boolean right = bp.x + bp.width / 2 > sw() / 2;
+                  pp.x = right ? sw() - pp.width - dp(8) : dp(8);
+                  pp.y = bp.y - dp(40);
+                  clamp(pp);
+                  try {
+                      wm.removeView(bubble);
+                  } catch (Exception ignored) {
+                  }
+                  wm.addView(panel, pp);
+                  expanded = true;
+                  wv.evaluateJavascript("window.__reload&&window.__reload()", null);
+                  poke();
+              }
+
+              void collapse() {
+                  if (!expanded || bubble == null) return;
+                  h.removeCallbacks(auto);
+                  try {
+                      wm.removeView(panel);
+                  } catch (Exception ignored) {
+                  }
+                  wm.addView(bubble, bp);
+                  expanded = false;
+              }
+
+              /** Ξεκινά από την αρχή τη μέτρηση για αυτόματη σμίκρυνση. */
+              void poke() {
+                  h.removeCallbacks(auto);
+                  if (!expanded || prefs == null) return;
+                  int s = prefs.getInt("auto", 10);
+                  if (s > 0) h.postDelayed(auto, s * 1000L);
+              }
+
+              private class Drag implements View.OnTouchListener {
+                  private final View target;
+                  private final WindowManager.LayoutParams p;
+                  private final boolean isBubble;
+                  private float sx, sy;
+                  private int ox, oy;
+                  private boolean moved;
+
+                  Drag(View target, WindowManager.LayoutParams p, boolean isBubble) {
+                      this.target = target;
+                      this.p = p;
+                      this.isBubble = isBubble;
+                  }
+
+                  @Override
+                  public boolean onTouch(View v, MotionEvent e) {
+                      switch (e.getActionMasked()) {
+                          case MotionEvent.ACTION_DOWN:
+                              sx = e.getRawX();
+                              sy = e.getRawY();
+                              ox = p.x;
+                              oy = p.y;
+                              moved = false;
+                              return true;
+                          case MotionEvent.ACTION_MOVE: {
+                              float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
+                              if (!moved && Math.hypot(dx, dy) > dp(8)) moved = true;
+                              if (moved) {
+                                  p.x = ox + (int) dx;
+                                  p.y = oy + (int) dy;
+                                  clamp(p);
+                                  try {
+                                      wm.updateViewLayout(target, p);
+                                  } catch (Exception ignored) {
+                                  }
+                              }
+                              return true;
+                          }
+                          case MotionEvent.ACTION_UP:
+                              if (isBubble) {
+                                  if (!moved) {
+                                      h.post(BubbleService.this::expand);
+                                  } else {
+                                      p.x = (p.x + p.width / 2 < sw() / 2) ? 0 : sw() - p.width;
+                                      try {
+                                          wm.updateViewLayout(target, p);
+                                      } catch (Exception ignored) {
+                                      }
+                                      prefs.edit().putInt("bx", p.x).putInt("by", p.y).apply();
+                                  }
+                              }
+                              return true;
+                          case MotionEvent.ACTION_CANCEL:
+                              return true;
+                          default:
+                              return false;
+                      }
+                  }
+              }
+
+              @Override
+              public void onConfigurationChanged(Configuration c) {
+                  super.onConfigurationChanged(c);
+                  h.postDelayed(() -> {
+                      if (bubble == null) return;
+                      if (bp.x > 0) bp.x = sw() - bp.width;
+                      clamp(bp);
+                      if (!expanded) {
+                          try {
+                              wm.updateViewLayout(bubble, bp);
+                          } catch (Exception ignored) {
+                          }
+                      }
+                      applySize();
+                  }, 300);
+              }
+
+              @Override
+              public void onDestroy() {
+                  h.removeCallbacksAndMessages(null);
+                  try {
+                      if (expanded && panel != null) wm.removeView(panel);
+                      else if (bubble != null) wm.removeView(bubble);
+                  } catch (Exception ignored) {
+                  }
+                  if (wv != null) wv.destroy();
+                  bubble = null;
+                  super.onDestroy();
+              }
+          }
+          KLIROSI_EOF
+          base64 -d > app/klirosi.jks <<'KLIROSI_EOF'
+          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
+          MwICJxA=
+          KLIROSI_EOF
+          cp ../index.html app/src/main/assets/web/index.html
+          cp ../icon-192.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Χτίσιμο APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Μετονομασία
+        run: cp android/app/build/outputs/apk/release/app-release.apk Klirosi.apk
+
+      - name: Δημοσίευση στα Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Κλήρωση ${{ github.run_number }}
+          body: Κατέβασε το Klirosi.apk και εγκατάστησέ το στο tablet.
+          files: Klirosi.apk
+          make_latest: true
